@@ -192,6 +192,85 @@ T['cancelling an active request responds with RequestCancelled'] = function()
   expect.equality(err.code, -32800)
 end
 
+T['responses are deferred to the main loop even for synchronous short-circuits'] = function()
+  local dir = make_workspace({ ['a.py'] = { 'test = 1', '   ' } })
+  local buf = open_buffer(dir .. '/a.py', { 'test = 1', '   ' }, 'python')
+  local instance = new_direct({ root_dir = dir })
+  request(instance, 'initialize', {})()
+
+  local done, result, err = false, nil, nil
+  instance.request('textDocument/definition', make_request(buf, 1, 1), function(e, r)
+    err, result = e, r
+    done = true
+  end)
+  expect.equality(done, false)
+  vim.wait(1000, function()
+    return done
+  end, 10)
+  expect.equality(done, true)
+  expect.equality(err, nil)
+  expect.equality(result, {})
+end
+
+T['async responses are delivered outside fast event context'] = function()
+  local dir = make_workspace({ ['a.py'] = { 'test = 1' } })
+  local buf = open_buffer(dir .. '/a.py', { 'test = 1' }, 'python')
+  local instance = new_direct({ root_dir = dir })
+  request(instance, 'initialize', {})()
+
+  local done, in_fast = false, nil
+  instance.request('textDocument/definition', make_request(buf, 0, 1), function()
+    in_fast = vim.in_fast_event()
+    done = true
+  end)
+  vim.wait(5000, function()
+    return done
+  end, 10)
+  expect.equality(done, true)
+  expect.equality(in_fast, false)
+end
+
+T['real client handlers can call locations_to_items after async response'] = function()
+  local dir = make_workspace({
+    ['a.py'] = { 'test = 1' },
+    ['b.py'] = { 'def test():', '    pass' },
+  })
+  local buf = open_buffer(dir .. '/a.py', { 'test = 1' }, 'python')
+  local config = vim.lsp.config['dumb_ls']
+  local client_id = vim.lsp.start({
+    name = 'dumb_ls_fast_event_test',
+    cmd = config.cmd,
+    root_dir = dir,
+    settings = {},
+  })
+  local client = vim.lsp.get_client_by_id(client_id)
+  expect.equality(vim.wait(3000, function()
+    return client ~= nil and client.initialized == true
+  end, 10), true)
+  vim.lsp.buf_attach_client(buf, client_id)
+
+  local done, util_ok, util_result, util_err = false, nil, nil, nil
+  local ok = client:request('textDocument/definition', make_request(buf, 0, 1), function(err, result)
+    util_ok, util_result = pcall(vim.lsp.util.locations_to_items, result, 'utf-16')
+    util_err = err
+    done = true
+  end, buf)
+  expect.equality(ok, true)
+  vim.wait(5000, function()
+    return done
+  end, 10)
+  expect.equality(done, true)
+  expect.equality(util_err, nil)
+  expect.equality(util_ok, true)
+  expect.equality(#util_result, 2)
+
+  client:stop(true)
+  vim.wait(1000, function()
+    local c = vim.lsp.get_client_by_id(client_id)
+    return c == nil or c:is_stopped()
+  end, 10)
+end
+
 T['missing rg returns an LSP error'] = function()
   local dir = make_workspace({ ['a.py'] = { 'test = 1' } })
   local buf = open_buffer(dir .. '/a.py', { 'test = 1' }, 'python')

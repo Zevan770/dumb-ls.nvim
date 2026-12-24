@@ -8,6 +8,14 @@ local SERVER_VERSION = '0.1.0'
 local REQUEST_CANCELLED = -32800
 local INTERNAL_ERROR = -32603
 
+-- Always deliver responses on the main loop: in-process callbacks triggered from
+-- vim.system/libuv run in a fast event context where most Neovim APIs are forbidden.
+local function deliver(callback, err, result)
+  vim.schedule(function()
+    callback(err, result)
+  end)
+end
+
 local function uri_to_fname(uri)
   if vim.uri and vim.uri.to_fname then
     return vim.uri.to_fname(uri)
@@ -66,7 +74,7 @@ function M.create(dispatchers, config)
         if entry.ctrl then
           pcall(entry.ctrl.kill, entry.ctrl)
         end
-        entry.callback({ code = REQUEST_CANCELLED, message = 'Request cancelled' }, nil)
+        deliver(entry.callback, { code = REQUEST_CANCELLED, message = 'Request cancelled' }, nil)
       end
     end
   end
@@ -79,7 +87,7 @@ function M.create(dispatchers, config)
     if active_requests[entry.id] == entry then
       active_requests[entry.id] = nil
     end
-    entry.callback(err, result)
+    deliver(entry.callback, err, result)
   end
 
   local function cancel_request(id)
@@ -92,7 +100,7 @@ function M.create(dispatchers, config)
     if entry.ctrl then
       pcall(entry.ctrl.kill, entry.ctrl)
     end
-    entry.callback({ code = REQUEST_CANCELLED, message = 'Request cancelled' }, nil)
+    deliver(entry.callback, { code = REQUEST_CANCELLED, message = 'Request cancelled' }, nil)
   end
 
   local function handle_search(method, params, callback, request_id)
@@ -128,7 +136,7 @@ function M.create(dispatchers, config)
   local function respond(method, params, callback, request_id)
     if method == 'initialize' then
       state.roots = roots_from_initialize(params, state.config)
-      callback(nil, {
+      deliver(callback, nil, {
         capabilities = {
           textDocumentSync = vim.lsp.protocol.TextDocumentSyncKind.None,
           definitionProvider = true,
@@ -145,7 +153,7 @@ function M.create(dispatchers, config)
     if method == 'shutdown' then
       closing = true
       kill_all()
-      callback(nil, nil)
+      deliver(callback, nil, nil)
       return
     end
 
@@ -156,11 +164,11 @@ function M.create(dispatchers, config)
 
     if method == '$/cancelRequest' then
       cancel_request(params and params.id)
-      callback(nil, nil)
+      deliver(callback, nil, nil)
       return
     end
 
-    callback(nil, nil)
+    deliver(callback, nil, nil)
   end
 
   return {
