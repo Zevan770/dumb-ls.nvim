@@ -37,7 +37,7 @@ local function open_buffer(path, lines, filetype)
 end
 
 local function make_request(buf, line, character)
-  local uri = vim.uri_from_fname(vim.api.nvim_buf_get_name(buf))
+  local uri = vim.uri.from_fname(vim.api.nvim_buf_get_name(buf))
   return {
     textDocument = { uri = uri },
     position = { line = line or 0, character = character or 0 },
@@ -59,7 +59,7 @@ local function run(fn, params, ctx)
 end
 
 local function uri_of(path)
-  return vim.uri_from_fname(path)
+  return vim.uri.from_fname(path)
 end
 
 local function loc(path, start_line, start_char, end_line, end_char)

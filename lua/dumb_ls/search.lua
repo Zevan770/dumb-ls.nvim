@@ -5,6 +5,28 @@ local rules = require('dumb_ls.rules')
 
 local M = {}
 
+local function uri_from_fname(path)
+  if vim.uri and vim.uri.from_fname then
+    return vim.uri.from_fname(path)
+  end
+  return uri_from_fname(path)
+end
+
+local function uri_to_fname(uri)
+  if vim.uri and vim.uri.to_fname then
+    return vim.uri.to_fname(uri)
+  end
+  return uri_to_fname(uri)
+end
+
+local function uri_to_bufnr(uri)
+  if vim.uri and vim.uri.to_buf then
+    return vim.uri.to_buf(uri)
+  end
+  return vim.uri_to_bufnr(uri)
+end
+
+
 local IGNORE_GLOBS = { '-g', '!*.tmp', '-g', '!*.temp' }
 
 local function utf16_to_byte(line, character)
@@ -135,11 +157,11 @@ local function resolve_document(params)
   if type(uri) ~= 'string' or uri == '' then
     return nil
   end
-  local ok, bufnr = pcall(vim.uri_to_bufnr, uri)
+  local ok, bufnr = pcall(uri_to_bufnr, uri)
   if not ok then
     bufnr = nil
   end
-  local path = vim.uri_to_fname(uri)
+  local path = uri_to_fname(uri)
   local language_id = nil
   if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
     language_id = vim.bo[bufnr].filetype
@@ -251,7 +273,7 @@ local function definition_items(matches, keyword, lang, cwd)
     local start_pos = positions.offset_to_position(lines, match.line, start_byte)
     if not excluded_as_comment(path, start_pos.line_text, lang) then
       local range = positions.range_from_offset(lines, match.line, start_byte, start_byte + len)
-      local uri = vim.uri_from_fname(path)
+      local uri = uri_from_fname(path)
       local key = table.concat({
         uri,
         range.start.line,
@@ -293,7 +315,7 @@ local function reference_items(matches, keyword, lang, cwd)
       local start_pos = positions.offset_to_position(lines, match.line, start_byte)
       if not excluded_as_comment(path, start_pos.line_text, lang) then
         local range = positions.range_from_offset(lines, match.line, start_byte, end_byte)
-        local uri = vim.uri_from_fname(path)
+        local uri = uri_from_fname(path)
         local key = table.concat({
           uri,
           range.start.line,
