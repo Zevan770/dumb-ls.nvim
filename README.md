@@ -1,5 +1,7 @@
 # dumb-ls.nvim
 
+> **Notice: AI slop**
+
 In-process LSP for Neovim that ports [any-jump.vim](https://github.com/pechorin/any-jump.vim)'s regex-based definition and reference search, powered only by ripgrep and backed by [dumb-jump](https://github.com/jacktasia/dumb-jump)'s language rules.
 
 ## Features
@@ -21,16 +23,14 @@ In-process LSP for Neovim that ports [any-jump.vim](https://github.com/pechorin/
 - Neovim 0.11+ (tested on 0.14 nightly)
 - ripgrep with PCRE2 support (`rg --version` should list `pcre2`)
 - `curl` only if you run the rule updater in download mode
-- `mini.test` only for running the test suite
 
 ## Installation
 
-With lazy.nvim (local checkout):
+With lazy.nvim:
 
 ```lua
 {
-  dir = vim.fn.expand("~/.local/share/nvim/lazy/dumb-ls.nvim"),
-  name = "dumb-ls.nvim",
+  "Zevan770/dumb-ls.nvim",
   lazy = false,
   config = function()
     vim.lsp.enable("dumb_ls")
@@ -38,18 +38,25 @@ With lazy.nvim (local checkout):
 }
 ```
 
+With vim-plug:
+
+```vim
+call plug#begin()
+Plug 'Zevan770/dumb-ls.nvim'
+call plug#end()
+
+lua << EOF
+vim.lsp.enable("dumb_ls")
+EOF
+```
+
 With `vim.pack` or another plugin manager, make sure the repository root is on `runtimepath`, then call `vim.lsp.enable("dumb_ls")`. The `lsp/dumb_ls.lua` file is discovered automatically from `runtimepath`.
 
 ## Usage
 
-Standard LSP methods are used, so existing mappings and pickers work:
+Standard LSP methods are used, so existing mappings and pickers work. See `:help lsp-defaults`.
 
-```lua
-vim.keymap.set("n", "gd", vim.lsp.buf.definition, { desc = "Definition" })
-vim.keymap.set("n", "gr", vim.lsp.buf.references, { desc = "References" })
-```
-
-or use `:fzf-lua lsp_definitions` / `:fzf-lua lsp_references`, etc.
+Or use `:FzfLua lsp_definitions` / `:FzfLua lsp_references`, etc.
 
 ## Settings
 
